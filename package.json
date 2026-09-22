@@ -1,0 +1,11 @@
+{
+  "name": "sadhna-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "test": "npm start"
+  },
+  "author": "amit",
+  "license": "ISC"
+}
