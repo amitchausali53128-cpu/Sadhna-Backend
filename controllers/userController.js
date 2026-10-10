@@ -11,7 +11,7 @@ const jwt = require("jsonwebtoken");
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password, onboarding } = req.body;
+    const { name, email, password, onboarding, phone, address, dob } = req.body;
 
     // Basic validation
     if (!name || !email || !password) {
@@ -43,12 +43,15 @@ router.post("/register", async (req, res) => {
       password: hashedPassword,
       role: "student",
       adminId: null,
-      onboarding
+      onboarding,
+      phone,
+      address,
+      dob
     });
 
     await newUser.save();
 
-    res.status(201).json({
+    res.status(200).json({
       message: "User registered successfully",
     });
 

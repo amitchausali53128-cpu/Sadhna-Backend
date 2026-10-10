@@ -13,7 +13,7 @@ const onboardingSchema = new mongoose.Schema(
     },
 
     inspiration:{
-      type: String
+      type: [String]
     }
   }
 )
@@ -56,6 +56,21 @@ const userSchema = new mongoose.Schema(
     
     onboarding : {
       type: onboardingSchema,
+      default: null,
+    },
+
+    phone: {
+      type: String,
+      default: null,
+    },
+
+    address: {
+      type: String,
+      default: null,
+    },
+
+    dob: {
+      type: Date,
       default: null,
     },
   },
