@@ -1,0 +1,33 @@
+PORT = 4000
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+// const reportRoutes = require('./routes/reportRoutes');
+const userRoutes = require('./controllers/userController');
+
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+
+
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log('MongoDB connected'))
+.catch(err => console.error('MongoDB connection error:', err));
+
+// const authRoutes = require("./routes/authRoutes");
+const sadhanaRoutes = require("./routes/sadhanaRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+
+// app.use("/api/auth", authRoutes);
+
+app.use("/api/sadhana", sadhanaRoutes);
+
+app.use("/api/reports", reportRoutes);
+
+app.use('/api/user', userRoutes); // Use the user routes for report-related endpoints
+
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
+});
