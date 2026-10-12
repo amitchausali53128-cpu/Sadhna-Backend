@@ -1,4 +1,5 @@
 const DailySadhana = require("../models/DailySadhana");
+const calculateMarks = require("../utils/marksCalculator");
 
 
 // =====================================================
@@ -56,6 +57,7 @@ const createSadhana = async (req, res) => {
       reflectionNotes,
     });
 
+    sadhana.marks = calculateMarks(sadhana);
     await sadhana.save();
 
     res.status(201).json({
@@ -173,6 +175,9 @@ const   updateSadhana = async (req, res) => {
         message: "Sadhana not found",
       });
     }
+
+    sadhana.marks = calculateMarks(sadhana);
+    await sadhana.save();
 
     res.status(200).json({
       message: "Sadhana updated successfully",

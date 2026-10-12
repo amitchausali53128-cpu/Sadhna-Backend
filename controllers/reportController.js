@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const DailySadhana = require("../models/DailySadhana");
+const calculateMarks = require("../utils/marksCalculator");
 
 
 // =====================================================
@@ -14,20 +15,20 @@ const getMarksGraph = async (req, res) => {
 
     const records = await DailySadhana.find({
       userId,
-      "marks.obtained": {
-        $exists: true,
-      },
     })
-      .select("date marks")
       .sort({
         date: 1,
       });
 
-    const graphData = records.map((record) => ({
-      date: record.date,
-      marks: record.marks.obtained,
-      maximumMarks: record.marks.maximum,
-    }));
+    const graphData = records.map((record) => {
+      const marks = calculateMarks(record);
+
+      return {
+        date: record.date,
+        marks: marks.obtained,
+        maximumMarks: marks.maximum,
+      };
+    });
 
     res.status(200).json(graphData);
 
@@ -51,45 +52,10 @@ const getMarksSummary = async (req, res) => {
       req.user.userId
     );
 
-    const result = await DailySadhana.aggregate([
-      {
-        $match: {
-          userId,
-          "marks.obtained": {
-            $exists: true,
-          },
-        },
-      },
-
-      {
-        $group: {
-          _id: null,
-
-          totalDays: {
-            $sum: 1,
-          },
-
-          totalMarks: {
-            $sum: "$marks.obtained",
-          },
-
-          averageMarks: {
-            $avg: "$marks.obtained",
-          },
-
-          highestMarks: {
-            $max: "$marks.obtained",
-          },
-
-          lowestMarks: {
-            $min: "$marks.obtained",
-          },
-        },
-      },
-    ]);
+    const records = await DailySadhana.find({ userId });
 
     // No records found
-    if (result.length === 0) {
+    if (records.length === 0) {
       return res.status(200).json({
         totalDays: 0,
         totalMarks: 0,
@@ -99,20 +65,21 @@ const getMarksSummary = async (req, res) => {
       });
     }
 
-    const summary = result[0];
+    const marks = records.map((record) => calculateMarks(record).obtained);
+    const totalMarks = marks.reduce((total, value) => total + value, 0);
+    const highestMarks = Math.max(...marks);
+    const lowestMarks = Math.min(...marks);
 
     res.status(200).json({
-      totalDays: summary.totalDays,
-
-      totalMarks: summary.totalMarks,
+      totalDays: marks.length,
+      totalMarks,
 
       averageMarks: Number(
-        summary.averageMarks.toFixed(2)
+        (totalMarks / marks.length).toFixed(2)
       ),
 
-      highestMarks: summary.highestMarks,
-
-      lowestMarks: summary.lowestMarks,
+      highestMarks,
+      lowestMarks,
     });
 
   } catch (error) {

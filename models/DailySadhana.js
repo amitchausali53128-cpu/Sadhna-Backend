@@ -171,8 +171,8 @@ const dailySadhanaSchema = new mongoose.Schema(
 
       Example:
 
-      obtained = 82
-      maximum = 100
+      obtained = 41
+      maximum = 50
 
       breakdown is optional but useful if
       you want to show how the student got the score.
@@ -187,11 +187,29 @@ const dailySadhanaSchema = new mongoose.Schema(
       maximum: {
         type: Number,
         min: 1,
-        default: 100,
+        default: 50,
       },
 
       breakdown: {
         chanting: {
+          type: Number,
+          min: 0,
+          default: 0,
+        },
+
+        chantingFinishTime: {
+          type: Number,
+          min: 0,
+          default: 0,
+        },
+
+        sleepTime: {
+          type: Number,
+          min: 0,
+          default: 0,
+        },
+
+        wakeUpTime: {
           type: Number,
           min: 0,
           default: 0,
@@ -221,7 +239,19 @@ const dailySadhanaSchema = new mongoose.Schema(
           default: 0,
         },
 
+        service: {
+          type: Number,
+          min: 0,
+          default: 0,
+        },
+
         devotionalServices: {
+          type: Number,
+          min: 0,
+          default: 0,
+        },
+
+        dayRest: {
           type: Number,
           min: 0,
           default: 0,
