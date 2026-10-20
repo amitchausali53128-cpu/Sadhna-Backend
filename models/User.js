@@ -45,14 +45,6 @@ const userSchema = new mongoose.Schema(
       enum: ["student", "admin", "superadmin"],
       default: "student",
     },
-
-    // Only used when role = student
-    adminId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-      index: true,
-    },
     
     onboarding : {
       type: onboardingSchema,
@@ -73,6 +65,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    admins: [{
+      type: mongoose.Schema.Types.ObjectId,
+   
+    }],
   },
 
 

@@ -6,6 +6,8 @@ const {
   getSadhanaByDate,
   updateSadhana,
   deleteSadhana,
+  getSadhnaByDateForAdmin,
+  getAllSadhna,
 } = require("../controllers/sadhanaController.js");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -18,6 +20,12 @@ router.post(
   createSadhana
 );
 
+//Get all sadhana records for admin
+router.get(
+  "/all",
+  authMiddleware,
+  getAllSadhna
+);
 
 // Get all sadhana records of logged-in user
 router.get(
@@ -34,6 +42,11 @@ router.get(
   getSadhanaByDate
 );
 
+router.post(
+  "/:date",
+  authMiddleware,
+  getSadhnaByDateForAdmin
+)
 
 // Update sadhana for a particular date
 router.put(

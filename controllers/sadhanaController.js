@@ -132,6 +132,49 @@ const getSadhanaByDate = async (req, res) => {
   }
 };
 
+const getSadhnaByDateForAdmin = async (req, res) =>{
+   try {
+    const {userId} = req.body;
+    const { date } = req.params;
+
+    const sadhana = await DailySadhana.findOne({
+      userId,
+      date,
+    });
+
+    if (!sadhana) {
+      return res.status(404).json({
+        message: "No sadhana found for this date",
+      });
+    }
+
+    res.status(200).json(sadhana);
+
+  } catch (error) {
+    console.error("Get sadhana by date error:", error);
+
+    res.status(500).json({
+      message: "Server error",
+    });
+  }
+}
+
+const getAllSadhna = async (req, res) => {
+  try {
+    const sadhana = await DailySadhana.find({}).sort({
+      date: -1,
+    });
+
+    res.status(200).json(sadhana);
+
+  } catch (error) {
+    console.error("Get all sadhana error:", error);
+
+    res.status(500).json({
+      message: "Server error",
+    });
+  }
+}
 
 // =====================================================
 // UPDATE DAILY SADHANA
@@ -234,4 +277,7 @@ module.exports = {
   getSadhanaByDate,
   updateSadhana,
   deleteSadhana,
+
+  getSadhnaByDateForAdmin,
+  getAllSadhna,
 };

@@ -19,6 +19,7 @@ mongoose.connect(process.env.MONGO_URI)
 // const authRoutes = require("./routes/authRoutes");
 const sadhanaRoutes = require("./routes/sadhanaRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const relationRoutes = require("./controllers/relationController");
 
 // app.use("/api/auth", authRoutes);
 
@@ -27,6 +28,8 @@ app.use("/api/sadhana", sadhanaRoutes);
 app.use("/api/reports", reportRoutes);
 
 app.use('/api/user', userRoutes); // Use the user routes for report-related endpoints
+
+app.use("/api/relations", relationRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
