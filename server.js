@@ -31,6 +31,13 @@ app.use('/api/user', userRoutes); // Use the user routes for report-related endp
 
 app.use("/api/relations", relationRoutes);
 
+app.get('/node-version', (req, res) => {
+  res.json({
+    nodeVersion: process.version,          // e.g., "v20.11.0"
+    allVersions: process.versions          // Gives versions of V8, OpenSSL, etc.
+  });
+});
+
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
