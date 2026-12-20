@@ -37,7 +37,25 @@ const userSchema = new mongoose.Schema(
 
     password: {
       type: String,
-      required: true,
+      required: false,
+      default: null,
+    },
+
+    googleId: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+
+    avatar: {
+      type: String,
+      default: null,
     },
 
     role: {
@@ -53,6 +71,29 @@ const userSchema = new mongoose.Schema(
 
     phone: {
       type: String,
+      default: null,
+    },
+
+    telegramChatId: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+
+    telegramUsername: {
+      type: String,
+      default: null,
+      lowercase: true,
+      trim: true,
+    },
+
+    telegramLinkToken: {
+      type: String,
+      default: null,
+    },
+
+    telegramLinkTokenExpiresAt: {
+      type: Date,
       default: null,
     },
 
@@ -75,6 +116,38 @@ const userSchema = new mongoose.Schema(
 
   {
     timestamps: true,
+  }
+);
+
+userSchema.index(
+  { googleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleId: { $type: "string" } },
+  }
+);
+
+userSchema.index(
+  { telegramChatId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { telegramChatId: { $type: "string" } },
+  }
+);
+
+userSchema.index(
+  { telegramUsername: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { telegramUsername: { $type: "string" } },
+  }
+);
+
+userSchema.index(
+  { telegramLinkToken: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { telegramLinkToken: { $type: "string" } },
   }
 );
 

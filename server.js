@@ -1,5 +1,5 @@
-PORT = 4000
 require('dotenv').config();
+const PORT = process.env.PORT || 4000;
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -20,6 +20,11 @@ mongoose.connect(process.env.MONGO_URI)
 const sadhanaRoutes = require("./routes/sadhanaRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const relationRoutes = require("./controllers/relationController");
+const telegramRoutes = require("./routes/telegramRoutes");
+const {
+  startTelegramPolling,
+  ensureTelegramWebhook,
+} = require("./controllers/telegramController");
 
 // app.use("/api/auth", authRoutes);
 
@@ -31,6 +36,16 @@ app.use('/api/user', userRoutes); // Use the user routes for report-related endp
 
 app.use("/api/relations", relationRoutes);
 
+app.use("/api/telegram", telegramRoutes);
+
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    db: mongoose.connection.readyState === 1 ? 'connected' : 'connecting',
+    uptimeSeconds: Math.floor(process.uptime()),
+  });
+});
+
 app.get('/node-version', (req, res) => {
   res.json({
     nodeVersion: process.version,          // e.g., "v20.11.0"
@@ -40,4 +55,9 @@ app.get('/node-version', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  if (process.env.TELEGRAM_POLLING === "true") {
+    startTelegramPolling();
+  } else {
+    ensureTelegramWebhook();
+  }
 });
