@@ -26,6 +26,23 @@ const activitySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const roundDurationSchema = new mongoose.Schema(
+  {
+    minutes: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    seconds: {
+      type: Number,
+      min: 0,
+      max: 59,
+      default: 0,
+    },
+  },
+  { _id: false }
+);
+
 
 const dailySadhanaSchema = new mongoose.Schema(
   {
@@ -105,6 +122,15 @@ const dailySadhanaSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       default: 0,
+    },
+
+    /*
+      Time taken (minutes & seconds) for each logged round
+      Independent of chantingRounds
+    */
+    roundDurations: {
+      type: [roundDurationSchema],
+      default: [],
     },
 
 

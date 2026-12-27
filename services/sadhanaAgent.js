@@ -73,6 +73,24 @@ const TOOL_DECLARATIONS = [
           type: "INTEGER",
           description: "Total Japa chanting rounds completed.",
         },
+        roundDurations: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              minutes: {
+                type: "INTEGER",
+                description: "Whole minutes taken for this round.",
+              },
+              seconds: {
+                type: "INTEGER",
+                description: "Seconds (0-59) taken for this round.",
+              },
+            },
+          },
+          description:
+            "Optional list of time taken (minutes & seconds) for individual chanting rounds, independent of chantingRounds. Example: [{ minutes: 7, seconds: 20 }, { minutes: 8, seconds: 5 }].",
+        },
         hearingName: {
           type: "STRING",
           description: "Topic or speaker for spiritual hearing/class.",

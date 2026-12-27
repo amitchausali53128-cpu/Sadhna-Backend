@@ -1,6 +1,32 @@
 const DailySadhana = require("../models/DailySadhana");
 const calculateMarks = require("../utils/marksCalculator");
 
+function sanitizeRoundDurations(durations) {
+  if (!Array.isArray(durations)) return undefined;
+
+  return durations
+    .map((entry) => {
+      if (typeof entry === "number" || typeof entry === "string") {
+        const totalSec = Math.max(0, Math.round((Number(entry) || 0) * 60));
+        return {
+          minutes: Math.floor(totalSec / 60),
+          seconds: totalSec % 60,
+        };
+      }
+      if (!entry || typeof entry !== "object") {
+        return { minutes: 0, seconds: 0 };
+      }
+      const rawMins = Math.max(0, Math.trunc(Number(entry.minutes) || 0));
+      const rawSecs = Math.max(0, Math.trunc(Number(entry.seconds) || 0));
+      const totalSec = rawMins * 60 + rawSecs;
+      return {
+        minutes: Math.floor(totalSec / 60),
+        seconds: totalSec % 60,
+      };
+    })
+    .filter((entry) => entry.minutes > 0 || entry.seconds > 0);
+}
+
 
 // =====================================================
 // CREATE DAILY SADHANA
@@ -15,6 +41,7 @@ const createSadhana = async (req, res) => {
       sleepWake,
       morningProgram,
       chantingRounds,
+      roundDurations,
       activities,
       miscellaneous,
       reflectionNotes,
@@ -49,6 +76,8 @@ const createSadhana = async (req, res) => {
       morningProgram,
 
       chantingRounds,
+
+      roundDurations: sanitizeRoundDurations(roundDurations) || [],
 
       activities,
 
@@ -189,24 +218,32 @@ const   updateSadhana = async (req, res) => {
       sleepWake,
       morningProgram,
       chantingRounds,
+      roundDurations,
       activities,
       miscellaneous,
       reflectionNotes,
     } = req.body;
+
+    const updateFields = {
+      sleepWake,
+      morningProgram,
+      chantingRounds,
+      activities,
+      miscellaneous,
+      reflectionNotes,
+    };
+
+    const sanitizedRounds = sanitizeRoundDurations(roundDurations);
+    if (sanitizedRounds !== undefined) {
+      updateFields.roundDurations = sanitizedRounds;
+    }
 
     const sadhana = await DailySadhana.findOneAndUpdate(
       {
         userId,
         date,
       },
-      {
-        sleepWake,
-        morningProgram,
-        chantingRounds,
-        activities,
-        miscellaneous,
-        reflectionNotes,
-      },
+      updateFields,
       {
         new: true,
         runValidators: true,

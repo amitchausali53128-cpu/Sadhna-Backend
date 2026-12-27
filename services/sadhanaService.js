@@ -108,6 +108,40 @@ function mergeActivityEntry(existingArray, newName, newDuration) {
   return [{ activityName, durationMinutes }];
 }
 
+function normalizeRoundDurations(durations) {
+  if (!Array.isArray(durations)) return [];
+  return durations
+    .map((entry) => {
+      if (typeof entry === "number" || typeof entry === "string") {
+        const totalSec = Math.max(0, Math.round((Number(entry) || 0) * 60));
+        return {
+          minutes: Math.floor(totalSec / 60),
+          seconds: totalSec % 60,
+        };
+      }
+      if (!entry || typeof entry !== "object") {
+        return { minutes: 0, seconds: 0 };
+      }
+      const rawMins = Math.max(0, Math.trunc(Number(entry.minutes) || 0));
+      const rawSecs = Math.max(0, Math.trunc(Number(entry.seconds) || 0));
+      const totalSec = rawMins * 60 + rawSecs;
+      return {
+        minutes: Math.floor(totalSec / 60),
+        seconds: totalSec % 60,
+      };
+    })
+    .filter((entry) => entry.minutes > 0 || entry.seconds > 0);
+}
+
+function formatDurationMS(totalSeconds) {
+  const secs = Math.max(0, Math.round(totalSeconds));
+  const mins = Math.floor(secs / 60);
+  const remSecs = secs % 60;
+  if (mins > 0 && remSecs > 0) return `${mins}m ${remSecs}s`;
+  if (mins > 0) return `${mins}m`;
+  return `${remSecs}s`;
+}
+
 function serializeSadhana(doc) {
   if (!doc) return null;
   return {
@@ -123,6 +157,7 @@ function serializeSadhana(doc) {
       durationMinutes: doc.morningProgram?.durationMinutes || 0,
     },
     chantingRounds: doc.chantingRounds || 0,
+    roundDurations: normalizeRoundDurations(doc.roundDurations),
     activities: {
       hearing: doc.activities?.hearing || [],
       reading: doc.activities?.reading || [],
@@ -181,6 +216,7 @@ async function upsertUserSadhana(userId, date, updates = {}) {
         durationMinutes: 0,
       },
       chantingRounds: 0,
+      roundDurations: [],
       activities: {
         hearing: [],
         reading: [],
@@ -228,6 +264,10 @@ async function upsertUserSadhana(userId, date, updates = {}) {
 
   if (updates.chantingRounds !== undefined) {
     record.chantingRounds = Math.max(0, Number(updates.chantingRounds) || 0);
+  }
+
+  if (Array.isArray(updates.roundDurations)) {
+    record.roundDurations = normalizeRoundDurations(updates.roundDurations);
   }
 
   // Core activities
@@ -400,6 +440,18 @@ async function buildShareReportText(user, startDate, endDate) {
 
     reportText += `⏰ Sleep: Wake ${sleep.wakeUpTime || "—"} | Sleep ${sleep.sleepTime || "—"}\n`;
     reportText += `📿 Chanting: ${data.chantingRounds || 0} rounds (${mp.chantStartTime || "—"} - ${mp.chantEndTime || "—"})\n`;
+    const roundTimes = normalizeRoundDurations(data.roundDurations);
+    if (roundTimes.length > 0) {
+      const totalSeconds = roundTimes.reduce(
+        (sum, r) => sum + r.minutes * 60 + r.seconds,
+        0
+      );
+      const avgSeconds = Math.round(totalSeconds / roundTimes.length);
+      const perRoundText = roundTimes
+        .map((r, idx) => `R${idx + 1}: ${formatDurationMS(r.minutes * 60 + r.seconds)}`)
+        .join(", ");
+      reportText += `⏱️ Round Times: ${perRoundText} (Total: ${formatDurationMS(totalSeconds)} | Avg: ${formatDurationMS(avgSeconds)})\n`;
+    }
     reportText += `🌅 Morning Program: ${mp.durationMinutes || 0} mins (Attended: ${mp.attendance ? "Yes" : "No"})\n`;
 
     if (acts.hearing?.length && acts.hearing[0].activityName) {
