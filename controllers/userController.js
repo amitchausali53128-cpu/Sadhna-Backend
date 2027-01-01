@@ -30,7 +30,7 @@ function issueAuthResponse(user, res, message = "Login successful") {
   };
 
   const token = jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: "1h",
+    expiresIn: "7d",
   });
 
   return res.status(200).json({

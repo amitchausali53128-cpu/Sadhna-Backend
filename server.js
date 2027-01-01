@@ -1,4 +1,6 @@
 require('dotenv').config();
+const dns = require('node:dns');
+dns.setDefaultResultOrder('ipv4first');
 const PORT = process.env.PORT || 4000;
 const express = require('express');
 const mongoose = require('mongoose');
@@ -12,8 +14,13 @@ app.use(cors());
 app.use(bodyParser.json());
 
 
-mongoose.connect(process.env.MONGO_URI)
-.then(() => console.log('MongoDB connected'))
+mongoose.connect(process.env.MONGO_URI, { family: 4 })
+.then(() => {
+  console.log('MongoDB connected');
+  if (process.env.TELEGRAM_POLLING === "true") {
+    startTelegramPolling();
+  }
+})
 .catch(err => console.error('MongoDB connection error:', err));
 
 // const authRoutes = require("./routes/authRoutes");
@@ -58,9 +65,7 @@ app.get('/node-version', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
-  if (process.env.TELEGRAM_POLLING === "true") {
-    startTelegramPolling();
-  } else {
+  if (process.env.TELEGRAM_POLLING !== "true") {
     ensureTelegramWebhook();
   }
 });

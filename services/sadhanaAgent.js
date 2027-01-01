@@ -361,22 +361,37 @@ async function callGemini(contents, systemInstructionText) {
 
   let lastError;
   for (const model of candidates) {
-    try {
-      return await callGeminiModel(model, contents, systemInstructionText);
-    } catch (err) {
-      lastError = err;
-      const msg = String(err.message || "");
-      const retryable =
-        err.name === "TimeoutError" ||
-        err.status === 404 ||
-        err.status === 429 ||
-        err.status === 503 ||
-        /no longer available|not found|high demand|timeout|aborted/i.test(msg);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await callGeminiModel(model, contents, systemInstructionText);
+      } catch (err) {
+        lastError = err;
+        const msg = String(err.message || "");
+        const causeCode = String(err.cause?.code || "");
+        const isNetworkError =
+          /fetch failed|eai_again|econnreset|etimedout|enotfound/i.test(
+            `${msg} ${causeCode}`
+          );
 
-      if (!retryable) {
-        throw err;
+        if (isNetworkError && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          continue;
+        }
+
+        const retryable =
+          isNetworkError ||
+          err.name === "TimeoutError" ||
+          err.status === 404 ||
+          err.status === 429 ||
+          err.status === 503 ||
+          /no longer available|not found|high demand|timeout|aborted/i.test(msg);
+
+        if (!retryable) {
+          throw err;
+        }
+        console.warn(`Gemini model "${model}" failed (${msg}); trying fallback.`);
+        break;
       }
-      console.warn(`Gemini model "${model}" failed (${msg}); trying fallback.`);
     }
   }
 

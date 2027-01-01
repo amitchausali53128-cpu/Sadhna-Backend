@@ -68,6 +68,7 @@ test("POST /google creates a new student account and returns JWT", async () => {
 
     const decoded = jwt.verify(res.body.token, "test-jwt-secret");
     assert.equal(decoded.role, "student");
+    assert.equal(decoded.exp - decoded.iat, 7 * 24 * 60 * 60);
   } finally {
     googleAuthService.verifyGoogleIdToken = origVerify;
     User.findOne = origFindOne;
