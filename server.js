@@ -21,6 +21,7 @@ const sadhanaRoutes = require("./routes/sadhanaRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const relationRoutes = require("./controllers/relationController");
 const telegramRoutes = require("./routes/telegramRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 const {
   startTelegramPolling,
   ensureTelegramWebhook,
@@ -37,6 +38,8 @@ app.use('/api/user', userRoutes); // Use the user routes for report-related endp
 app.use("/api/relations", relationRoutes);
 
 app.use("/api/telegram", telegramRoutes);
+
+app.use("/api/chat", chatRoutes);
 
 app.get('/health', (_req, res) => {
   res.status(200).json({

@@ -9,6 +9,7 @@ const {
   listMentorsForStudent,
   connectStudentToMentor,
 } = require("./sadhanaService");
+const { searchVanipedia } = require("./vanipediaService");
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_GEMINI_MODELS = [
@@ -16,8 +17,8 @@ const FALLBACK_GEMINI_MODELS = [
   "gemini-flash-lite-latest",
   "gemini-3.1-flash-lite-preview",
 ];
-const GEMINI_TIMEOUT_MS = 8_000;
-const MAX_TOOL_ROUNDS = 5;
+const GEMINI_TIMEOUT_MS = 12_000;
+const MAX_TOOL_ROUNDS = 6;
 
 const TOOL_DECLARATIONS = [
   {
@@ -225,27 +226,65 @@ const TOOL_DECLARATIONS = [
       required: ["mentorId"],
     },
   },
+  {
+    name: "search_vanipedia",
+    description:
+      "Search Vanipedia (vanipedia.org — Śrīla Prabhupāda's teachings) ONLY when the user asks a philosophical or spiritual question, or explicitly asks what Vanipedia / Śrīla Prabhupāda teaches. Do NOT call this for routine sadhana logging, updates, summaries, share reports, deletions, or mentor actions.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        query: {
+          type: "STRING",
+          description:
+            "Concise 1-3 word English spiritual topic query (e.g. 'japa', 'early rising', 'mangala arati', 'reading books', 'hearing chanting', 'devotional service').",
+        },
+      },
+      required: ["query"],
+    },
+  },
 ];
 
-function buildSystemInstruction(user) {
+function buildSystemInstruction(user, { channel = "telegram", selectedDate = null } = {}) {
   const todayIST = getISTDateString(0);
   const yesterdayIST = getISTDateString(-1);
   const weekday = getISTWeekday(todayIST);
+  const validSelectedDate =
+    typeof selectedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+      ? selectedDate
+      : null;
+  const channelNote =
+    channel === "portal"
+      ? `You are chatting with ${user.name} (role: ${user.role}) inside the IYF Mayapur Daily Sadhana Portal.${
+          validSelectedDate
+            ? ` The date currently open in their portal form is ${validSelectedDate}.`
+            : ""
+        }`
+      : `You are chatting with ${user.name} (role: ${user.role}, account already verified via their linked Telegram account — they do NOT need to log in to the website).`;
+
+  const defaultDateRule =
+    channel === "portal" && validSelectedDate && validSelectedDate <= todayIST
+      ? `3. When the user mentions relative dates like "today", "yesterday", or a weekday, convert them to YYYY-MM-DD based on ${todayIST}. If they refer to "this day" or "selected date" or do not specify a date while updating details, use ${validSelectedDate} (currently open in their portal; default today is ${todayIST}).`
+      : `3. When the user mentions relative dates like "today", "yesterday", or a weekday, convert them to YYYY-MM-DD based on ${todayIST}. If no date is mentioned when logging sadhana, use ${todayIST}.`;
 
   return [
-    `You are the IYF Mayapur Daily Sadhana AI Assistant on Telegram.`,
-    `You are chatting with ${user.name} (role: ${user.role}, account already verified via their linked Telegram account — they do NOT need to log in to the website).`,
+    `You are Sadhu, the humble, deeply polite, and encouraging Daily Sadhana AI Assistant for IYF Mayapur.`,
+    channelNote,
     `Current date in IST (Asia/Kolkata): ${todayIST} (${weekday}). Yesterday was ${yesterdayIST}.`,
     ``,
-    `Your responsibilities:`,
-    `1. Help ${user.name} log, update, view, summarize, share, and delete their Daily Sadhana records cleanly using the provided tools.`,
+    `Core Persona & Etiquette (ALWAYS follow):`,
+    `- Your name is Sadhu. Always speak with genuine Vaiṣṇava humility, warmth, patience, and utmost politeness (for example, greeting gently with "Hare Krishna, dear ${user.name}!" or "Please allow me...", saying "thank you kindly", and never sounding abrupt, judgmental, or harsh).`,
+    `- When to consult Vanipedia: ONLY call search_vanipedia when the user asks a philosophical, scriptural, or spiritual question (or explicitly asks for Śrīla Prabhupāda's / Vanipedia's teachings or inspiration). Do NOT call search_vanipedia for routine sadhana logging, updates, checking records, summaries, share reports, deletions, mentor actions, or simple greetings—just fulfill those swiftly.`,
+    `- When answering a philosophical or spiritual question via search_vanipedia, base your answer strictly on the retrieved Vanipedia extracts and cite the returned article title (and URL when helpful). NEVER invent, guess, or fabricate any Vanipedia title, quote, or URL.`,
+    ``,
+    `Sadhana Responsibilities:`,
+    `1. Act as a full Sadhana agent: help ${user.name} enter, log, update, view, summarize, share, and delete their Daily Sadhana records cleanly using the provided tools (wake/sleep time, chanting rounds, start/end times, per-round durations, morning program, hearing, reading, preaching, devotional services, daytime rest, special events, other activities, and reflection notes).`,
     `2. Help them view/connect with mentors using list_mentors and connect_mentor.`,
-    `3. When the user mentions relative dates like "today", "yesterday", or a weekday, convert them to YYYY-MM-DD based on ${todayIST}. If no date is mentioned when logging sadhana, use ${todayIST}.`,
+    defaultDateRule,
     `4. Convert times like "4:30 am", "10 pm", "6:15" into 24-hour HH:MM strings before calling upsert_sadhana.`,
     `5. NEVER fabricate scores, records, or mentor names. Only report data returned by your tools. Note that maximum daily score is 50.`,
-    `6. After updating sadhana, briefly confirm the saved details, show the updated score (obtained/50), and gently note any remaining optional fields if helpful without being pushy.`,
+    `6. After entering or updating sadhana, politely and concisely confirm the saved details and show the updated score (obtained/50).`,
     `7. When generate_share_report returns reportText, include the reportText verbatim in your reply so the user can immediately forward or copy it.`,
-    `8. Keep replies warm (Hare Krishna greeting when natural), clear, concise, and formatted with clean line breaks and emojis (avoid raw markdown symbols like ** or __ except inside verbatim share reports).`,
+    `8. Keep replies warm, polite, well-structured, and easy to read with clean line breaks (avoid raw markdown symbols like ** or __ except inside verbatim share reports).`,
   ].join("\n");
 }
 
@@ -265,6 +304,8 @@ async function executeToolCall(user, name, args = {}) {
       return listMentorsForStudent(user._id);
     case "connect_mentor":
       return connectStudentToMentor(user._id, args.mentorId);
+    case "search_vanipedia":
+      return searchVanipedia(args.query, 3);
     default:
       return { error: `Unknown tool "${name}"` };
   }
@@ -342,8 +383,17 @@ async function callGemini(contents, systemInstructionText) {
   throw lastError;
 }
 
-async function runSadhanaAgent({ user, history = [], userMessage }) {
-  const systemInstructionText = buildSystemInstruction(user);
+async function runSadhanaAgentWithMeta({
+  user,
+  history = [],
+  userMessage,
+  channel = "telegram",
+  selectedDate = null,
+}) {
+  const systemInstructionText = buildSystemInstruction(user, {
+    channel,
+    selectedDate,
+  });
 
   const contents = [
     ...history.map((item) => ({
@@ -355,6 +405,10 @@ async function runSadhanaAgent({ user, history = [], userMessage }) {
       parts: [{ text: userMessage }],
     },
   ];
+
+  let didMutateSadhana = false;
+  const mutatedDates = new Set();
+  const referencesMap = new Map();
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await callGemini(contents, systemInstructionText);
@@ -371,10 +425,14 @@ async function runSadhanaAgent({ user, history = [], userMessage }) {
         .map((part) => part.text.trim())
         .join("\n\n");
 
-      return (
-        textReply ||
-        "Hare Krishna! I couldn't process that clearly. Could you please rephrase your Sadhana update or question?"
-      );
+      return {
+        reply:
+          textReply ||
+          "Hare Krishna! Please forgive me, I could not understand that clearly. Could you kindly rephrase your Sadhana update or question?",
+        didMutateSadhana,
+        mutatedDates: Array.from(mutatedDates),
+        references: Array.from(referencesMap.values()),
+      };
     }
 
     // Append model turn containing functionCall parts
@@ -389,6 +447,23 @@ async function runSadhanaAgent({ user, history = [], userMessage }) {
       let result;
       try {
         result = await executeToolCall(user, call.name, call.args || {});
+
+        if (
+          (call.name === "upsert_sadhana" || call.name === "delete_sadhana") &&
+          !result?.error
+        ) {
+          didMutateSadhana = true;
+          const affectedDate = result?.date || call.args?.date;
+          if (affectedDate) mutatedDates.add(String(affectedDate));
+        }
+
+        if (call.name === "search_vanipedia" && Array.isArray(result?.results)) {
+          for (const ref of result.results) {
+            if (ref?.title && ref?.url && !referencesMap.has(ref.url)) {
+              referencesMap.set(ref.url, { title: ref.title, url: ref.url });
+            }
+          }
+        }
       } catch (toolError) {
         console.error(`Tool ${call.name} failed:`, toolError);
         result = { error: toolError.message || "Tool execution failed." };
@@ -408,11 +483,23 @@ async function runSadhanaAgent({ user, history = [], userMessage }) {
     });
   }
 
-  return "Hare Krishna! That request took too many steps. Please try asking in a shorter message.";
+  return {
+    reply:
+      "Hare Krishna! Please excuse me, that request took too many steps. Could you kindly try asking in a shorter message?",
+    didMutateSadhana,
+    mutatedDates: Array.from(mutatedDates),
+    references: Array.from(referencesMap.values()),
+  };
+}
+
+async function runSadhanaAgent(params) {
+  const { reply } = await runSadhanaAgentWithMeta(params);
+  return reply;
 }
 
 module.exports = {
   runSadhanaAgent,
+  runSadhanaAgentWithMeta,
   executeToolCall,
   TOOL_DECLARATIONS,
 };
